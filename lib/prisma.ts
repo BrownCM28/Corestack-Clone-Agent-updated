@@ -5,7 +5,12 @@ import { Pool } from "pg";
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
 function createPrismaClient() {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    max: 10, // connection_limit: 10 for serverless
+    connectionTimeoutMillis: 30000, // pool_timeout: 30 seconds
+    idleTimeoutMillis: 300000, // idle_timeout: 300 seconds
+  });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const adapter = new PrismaPg(pool as any);
   return new PrismaClient({
