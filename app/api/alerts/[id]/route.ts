@@ -11,13 +11,14 @@ const PatchAlertSchema = z.object({
 
 export async function PATCH(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const alert = await prisma.savedSearch.findFirst({
-    where: { id: params.id, userId: session.user.id },
+    where: { id, userId: session.user.id },
   });
   if (!alert) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -33,7 +34,7 @@ export async function PATCH(
   const { name, frequency, active } = parsed.data;
 
   const updated = await prisma.savedSearch.update({
-    where: { id: params.id },
+    where: { id },
     data: {
       ...(name !== undefined && { name }),
       ...(frequency !== undefined && { alertFreq: frequency }),
@@ -46,16 +47,17 @@ export async function PATCH(
 
 export async function DELETE(
   _req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const alert = await prisma.savedSearch.findFirst({
-    where: { id: params.id, userId: session.user.id },
+    where: { id, userId: session.user.id },
   });
   if (!alert) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  await prisma.savedSearch.delete({ where: { id: params.id } });
+  await prisma.savedSearch.delete({ where: { id } });
   return NextResponse.json({ success: true });
 }

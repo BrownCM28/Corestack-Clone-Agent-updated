@@ -5,10 +5,11 @@ import type { ApiJob } from "@/lib/types";
 
 export async function GET(
   _req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   const job = await prisma.job.findFirst({
-    where: { id: params.id, isActive: true },
+    where: { id, isActive: true },
     include: {
       _count: { select: { applications: true } },
     },
