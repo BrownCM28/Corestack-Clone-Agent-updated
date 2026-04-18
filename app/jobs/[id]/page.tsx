@@ -6,7 +6,7 @@ import { mapJobType, mapLevel } from "@/lib/types";
 import type { ApiJob } from "@/lib/types";
 
 interface Props {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 function prismaJobToApi(job: Awaited<ReturnType<typeof getJob>>): ApiJob {
@@ -41,7 +41,8 @@ async function getJob(id: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const job = await getJob(params.id);
+  const { id } = await params;
+  const job = await getJob(id);
   if (!job) return { title: "Job Not Found" };
   return {
     title: `${job.title} at ${job.company}`,
@@ -50,12 +51,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function JobDetailPage({ params }: Props) {
+  const { id } = await params;
   const [job, similarRaw] = await Promise.all([
-    getJob(params.id),
+    getJob(id),
     prisma.job.findMany({
       where: {
         isActive: true,
-        id: { not: params.id },
+        id: { not: id },
       },
       orderBy: { postedAt: "desc" },
       take: 3,
