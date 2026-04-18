@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { validateInput } from "@/lib/input-sanitizer";
 import { IncomingJobSchema, mapIncomingJob } from "@/lib/ingest";
 import { matchAlertsToJob } from "@/lib/alerts";
 
@@ -40,13 +41,15 @@ export async function handleIngest(req: Request): Promise<NextResponse> {
 
   for (let i = 0; i < jobs.length; i++) {
     try {
-      const parsed = IncomingJobSchema.safeParse(jobs[i]);
-      if (!parsed.success) {
-        const msg = parsed.error.issues.map((e) => `${e.path.join(".")}: ${e.message}`).join("; ");
-        result.errors.push({ index: i, error: `Validation failed — ${msg}` });
+      const validation = validateInput(IncomingJobSchema, jobs[i]);
+      if (!validation.success) {
+        result.errors.push({ 
+          index: i, 
+          error: `Validation failed — ${validation.errors.join("; ")}` 
+        });
         continue;
       }
-      const raw = parsed.data;
+      const raw = validation.data;
 
       const existingJob = await prisma.job.findFirst({
         where: raw.applyUrl

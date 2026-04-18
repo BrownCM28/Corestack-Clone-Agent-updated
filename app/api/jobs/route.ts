@@ -4,6 +4,7 @@ import { mapJobType, mapLevel } from "@/lib/types";
 import type { ApiJob } from "@/lib/types";
 import { Prisma } from "@prisma/client";
 import { getCORSHeaders, handleCorsPreflight } from "@/lib/cors";
+import { SearchQuerySchema, formatValidationErrors, validateInput } from "@/lib/input-sanitizer";
 
 export async function OPTIONS(req: NextRequest) {
   return handleCorsPreflight(req);
@@ -12,16 +13,34 @@ export async function OPTIONS(req: NextRequest) {
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
 
-  const categories = searchParams.getAll("category");
-  const jobTypes = searchParams.getAll("jobType");
-  const search = searchParams.get("search")?.trim();
-  const location = searchParams.get("location");
-  const remote = searchParams.get("remote") === "true";
-  const salaryMin = searchParams.get("salaryMin") ? parseInt(searchParams.get("salaryMin")!) : null;
-  const salaryMax = searchParams.get("salaryMax") ? parseInt(searchParams.get("salaryMax")!) : null;
-  const sort = searchParams.get("sort") ?? "newest";
-  const page = Math.max(1, parseInt(searchParams.get("page") ?? "1"));
-  const limit = Math.min(50, parseInt(searchParams.get("limit") ?? "20"));
+  // Parse and validate query parameters
+  const rawParams = {
+    search: searchParams.get("search") || undefined,
+    location: searchParams.get("location") || undefined,
+    category: searchParams.getAll("category"),
+    jobType: searchParams.getAll("jobType"),
+    remote: searchParams.get("remote") === "true",
+    salaryMin: searchParams.get("salaryMin") ? parseInt(searchParams.get("salaryMin")!) : undefined,
+    salaryMax: searchParams.get("salaryMax") ? parseInt(searchParams.get("salaryMax")!) : undefined,
+    sort: searchParams.get("sort") || "newest",
+    page: parseInt(searchParams.get("page") || "1"),
+    limit: parseInt(searchParams.get("limit") || "20"),
+  };
+
+  const validation = validateInput(SearchQuerySchema, rawParams);
+  
+  if (!validation.success) {
+    const response = NextResponse.json(formatValidationErrors(validation), {
+      status: 400,
+    });
+    const corsHeaders = getCORSHeaders(req);
+    Object.entries(corsHeaders).forEach(([key, value]) => {
+      response.headers.set(key, value as string);
+    });
+    return response;
+  }
+
+  const { search, location, category, jobType, remote, salaryMin, salaryMax, sort, page, limit } = validation.data;
 
   // Build where clause — all filters go through andFilters so they stack correctly
   const andFilters: Prisma.JobWhereInput[] = [
@@ -29,16 +48,16 @@ export async function GET(req: NextRequest) {
   ];
   const where: Prisma.JobWhereInput = { isActive: true };
 
-  if (categories.length > 0) {
-    andFilters.push({ category: { in: categories } });
+  if (category.length > 0) {
+    andFilters.push({ category: { in: category } });
   }
 
-  if (jobTypes.length > 0) {
+  if (jobType.length > 0) {
     const typeMap: Record<string, string> = {
       "Full-time": "FULL_TIME",
       "Contract": "CONTRACT",
     };
-    const dbTypes = jobTypes.map((t) => typeMap[t]).filter(Boolean);
+    const dbTypes = jobType.map((t) => typeMap[t]).filter(Boolean);
     if (dbTypes.length > 0) {
       andFilters.push({
         type: { in: dbTypes as ("FULL_TIME" | "CONTRACT" | "BOTH")[] },

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getCORSHeaders, handleCorsPreflight } from "@/lib/cors";
+import { ApplicationInputSchema, formatValidationErrors, validateInput } from "@/lib/input-sanitizer";
 import type { NextRequest } from "next/server";
 
 export async function OPTIONS(req: NextRequest) {
@@ -52,13 +53,21 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => ({}));
-  const { jobId } = body as { jobId?: string };
-  if (!jobId) {
-    return new NextResponse(JSON.stringify({ error: "jobId required" }), {
-      status: 400,
-      headers: getCORSHeaders(req),
-    });
+  
+  // Validate input using the sanitizer schema
+  const validation = validateInput(ApplicationInputSchema, body);
+  
+  if (!validation.success) {
+    return new NextResponse(
+      JSON.stringify(formatValidationErrors(validation)),
+      {
+        status: 400,
+        headers: getCORSHeaders(req),
+      }
+    );
   }
+
+  const { jobId, coverLetter, resumeUrl } = validation.data;
 
   const jobExists = await prisma.job.findFirst({ where: { id: jobId, isActive: true } });
   if (!jobExists) {
@@ -70,8 +79,16 @@ export async function POST(req: NextRequest) {
 
   const application = await prisma.application.upsert({
     where: { userId_jobId: { userId: session.user.id, jobId } },
-    create: { userId: session.user.id, jobId },
-    update: {},
+    create: { 
+      userId: session.user.id, 
+      jobId,
+      coverLetter,
+      resumeUrl,
+    },
+    update: {
+      coverLetter: coverLetter ?? undefined,
+      resumeUrl: resumeUrl ?? undefined,
+    },
   });
 
   const response = new NextResponse(JSON.stringify({ success: true, application }));
