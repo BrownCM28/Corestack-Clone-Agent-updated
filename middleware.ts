@@ -4,6 +4,23 @@ export const config = {
   matcher: ["/admin/:path*", "/dashboard/:path*", "/employers/:path*"],
 };
 
+// Content Security Policy configuration
+const CSP_DIRECTIVES = {
+  "default-src": ["'self'"],
+  "script-src": ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+  "style-src": ["'self'", "'unsafe-inline'"],
+  "img-src": ["'self'", "blob:", "data:", "https:"],
+  "connect-src": ["'self'", "https:"],
+  "frame-ancestors": ["'none'"],
+};
+
+function buildCSPHeader(): string {
+  const directives = Object.entries(CSP_DIRECTIVES).map(
+    ([key, values]) => `${key} ${values.join(" ")}`
+  );
+  return directives.join("; ") + "; upgrade-insecure-requests";
+}
+
 async function getEdgeSession(req: NextRequest): Promise<{ user?: { role?: string } } | null> {
   try {
     const res = await fetch(`${req.nextUrl.origin}/api/auth/get-session`, {
@@ -39,9 +56,13 @@ export default async function middleware(req: NextRequest) {
     if (!isAuthed) return loginRedirect();
 
     if (session?.user?.role !== "ADMIN") {
-      return NextResponse.redirect(new URL("/unauthorized", req.url));  // ← consistent with session.ts
+      const response = NextResponse.redirect(new URL("/unauthorized", req.url));
+      response.headers.set("Content-Security-Policy", buildCSPHeader());
+      return response;
     }
   }
 
-  return NextResponse.next(); 
+  const response = NextResponse.next();
+  response.headers.set("Content-Security-Policy", buildCSPHeader());
+  return response;
 }
