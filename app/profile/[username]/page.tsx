@@ -16,7 +16,7 @@ import { computeSkillGraph } from "@/lib/github";
 import type { GitHubRepoResponse } from "@/lib/github";
 
 interface Props {
-  params: { username: string };
+  params: Promise<{ username: string }>;
 }
 
 function GithubIcon({ size = 14 }: { size?: number }) {
@@ -48,7 +48,8 @@ async function getProfileData(username: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const user = await getProfileData(params.username);
+  const { username } = await params;
+  const user = await getProfileData(username);
   if (!user) return { title: "Profile Not Found" };
   return {
     title: `${user.displayName ?? user.name} — CoreStack`,
@@ -57,7 +58,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ProfilePage({ params }: Props) {
-  const user = await getProfileData(params.username);
+  const { username } = await params;
+  const user = await getProfileData(username);
   if (!user) notFound();
 
   const ghProfile = user.profile;
