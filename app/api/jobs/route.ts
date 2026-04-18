@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { mapJobType, mapLevel } from "@/lib/types";
 import type { ApiJob } from "@/lib/types";
 import { Prisma } from "@prisma/client";
+import { getCORSHeaders, handleCorsPreflight } from "@/lib/cors";
+
+export async function OPTIONS(req: NextRequest) {
+  return handleCorsPreflight(req);
+}
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
@@ -116,10 +121,17 @@ export async function GET(req: NextRequest) {
     expiresAt: job.expiresAt?.toISOString() ?? null,
   }));
 
-  return NextResponse.json({
+  const response = NextResponse.json({
     jobs: result,
     total,
     page,
     totalPages: Math.ceil(total / limit),
   });
+  
+  const corsHeaders = getCORSHeaders(req);
+  Object.entries(corsHeaders).forEach(([key, value]) => {
+    response.headers.set(key, value as string);
+  });
+  
+  return response;
 }

@@ -2,13 +2,24 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 import { resend } from "@/lib/resend";
+import { getCORSHeaders, handleCorsPreflight } from "@/lib/cors";
+import type { NextRequest } from "next/server";
 
-export async function POST(req: Request): Promise<NextResponse> {
+export async function OPTIONS(req: NextRequest) {
+  return handleCorsPreflight(req);
+}
+
+export async function POST(req: NextRequest): Promise<NextResponse> {
   const sig = req.headers.get("stripe-signature");
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
   if (!sig || !webhookSecret) {
-    return NextResponse.json({ error: "Missing signature or secret" }, { status: 400 });
+    const response = NextResponse.json({ error: "Missing signature or secret" }, { status: 400 });
+    const corsHeaders = getCORSHeaders(req);
+    Object.entries(corsHeaders).forEach(([key, value]) => {
+      response.headers.set(key, value as string);
+    });
+    return response;
   }
 
   const stripe = getStripe();
@@ -19,7 +30,12 @@ export async function POST(req: Request): Promise<NextResponse> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[stripe-webhook] signature verification failed:", msg);
-    return NextResponse.json({ error: `Webhook Error: ${msg}` }, { status: 400 });
+    const response = NextResponse.json({ error: `Webhook Error: ${msg}` }, { status: 400 });
+    const corsHeaders = getCORSHeaders(req);
+    Object.entries(corsHeaders).forEach(([key, value]) => {
+      response.headers.set(key, value as string);
+    });
+    return response;
   }
 
   if (event.type === "checkout.session.completed") {
@@ -32,7 +48,12 @@ export async function POST(req: Request): Promise<NextResponse> {
 
     if (!jobId || !userId) {
       console.error("[stripe-webhook] missing metadata on session", session.id);
-      return NextResponse.json({ received: true });
+      const response = NextResponse.json({ received: true });
+      const corsHeaders = getCORSHeaders(req);
+      Object.entries(corsHeaders).forEach(([key, value]) => {
+        response.headers.set(key, value as string);
+      });
+      return response;
     }
 
     try {
@@ -86,9 +107,19 @@ export async function POST(req: Request): Promise<NextResponse> {
       }
     } catch (err) {
       console.error("[stripe-webhook] failed to activate job", jobId, err);
-      return NextResponse.json({ error: "Failed to activate job" }, { status: 500 });
+      const response = NextResponse.json({ error: "Failed to activate job" }, { status: 500 });
+      const corsHeaders = getCORSHeaders(req);
+      Object.entries(corsHeaders).forEach(([key, value]) => {
+        response.headers.set(key, value as string);
+      });
+      return response;
     }
   }
 
-  return NextResponse.json({ received: true });
+  const response = NextResponse.json({ received: true });
+  const corsHeaders = getCORSHeaders(req);
+  Object.entries(corsHeaders).forEach(([key, value]) => {
+    response.headers.set(key, value as string);
+  });
+  return response;
 }

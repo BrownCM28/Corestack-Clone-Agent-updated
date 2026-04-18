@@ -1,6 +1,12 @@
 // Theirstack webhook — maps native payload to CoreStack schema then delegates to ingest.
 import { NextResponse } from "next/server";
 import { handleIngest } from "@/lib/ingest-handler";
+import { getCORSHeaders, handleCorsPreflight } from "@/lib/cors";
+import type { NextRequest } from "next/server";
+
+export async function OPTIONS(req: NextRequest) {
+  return handleCorsPreflight(req);
+}
 
 // Theirstack sends job objects nested like this (simplified):
 // {
@@ -76,5 +82,13 @@ export async function POST(req: Request): Promise<NextResponse> {
     body: JSON.stringify(payload),
   });
 
-  return handleIngest(syntheticReq);
+  const result = await handleIngest(syntheticReq);
+  
+  // Add CORS headers to the response
+  const corsHeaders = getCORSHeaders(req);
+  Object.entries(corsHeaders).forEach(([key, value]) => {
+    result.headers.set(key, value as string);
+  });
+  
+  return result;
 }

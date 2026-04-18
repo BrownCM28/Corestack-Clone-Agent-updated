@@ -1,13 +1,11 @@
-// STRIPE TEST MODE: Using test keys. Switch STRIPE_SECRET_KEY and
-// NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY to live keys for production.
-// Test card: 4242 4242 4242 4242, any future date, any CVC.
-
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 import { getSession } from "@/lib/session";
 import { IncomingJobSchema, mapIncomingJob } from "@/lib/ingest";
+import { getCORSHeaders, handleCorsPreflight } from "@/lib/cors";
+import type { NextRequest } from "next/server";
 
 const TIERS = {
   standard: { amount: 9900, label: "CoreStack Standard Listing – 30 days" },
@@ -19,23 +17,36 @@ const BodySchema = z.object({
   tier: z.enum(["standard", "featured"]),
 });
 
-export async function POST(req: Request): Promise<NextResponse> {
+export async function OPTIONS(req: NextRequest) {
+  return handleCorsPreflight(req);
+}
+
+export async function POST(req: NextRequest): Promise<NextResponse> {
   const session = await getSession();
   if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return new NextResponse(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: getCORSHeaders(req),
+    });
   }
 
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return new NextResponse(JSON.stringify({ error: "Invalid JSON body" }), {
+      status: 400,
+      headers: getCORSHeaders(req),
+    });
   }
 
   const parsed = BodySchema.safeParse(body);
   if (!parsed.success) {
     const msg = parsed.error.issues.map((e) => `${e.path.join(".")}: ${e.message}`).join("; ");
-    return NextResponse.json({ error: `Validation failed — ${msg}` }, { status: 422 });
+    return new NextResponse(JSON.stringify({ error: `Validation failed — ${msg}` }), {
+      status: 422,
+      headers: getCORSHeaders(req),
+    });
   }
 
   const { jobData, tier } = parsed.data;
@@ -76,5 +87,10 @@ export async function POST(req: Request): Promise<NextResponse> {
     },
   });
 
-  return NextResponse.json({ checkoutUrl: checkoutSession.url });
+  const response = new NextResponse(JSON.stringify({ checkoutUrl: checkoutSession.url }));
+  const corsHeaders = getCORSHeaders(req);
+  Object.entries(corsHeaders).forEach(([key, value]) => {
+    response.headers.set(key, value as string);
+  });
+  return response;
 }
