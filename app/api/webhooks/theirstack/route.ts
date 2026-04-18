@@ -1,4 +1,5 @@
 // Theirstack webhook — maps native payload to CoreStack schema then delegates to ingest.
+import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import { handleIngest } from "@/lib/ingest-handler";
 import { getCORSHeaders, handleCorsPreflight } from "@/lib/cors";
@@ -70,7 +71,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     rawJobs = [body as Record<string, unknown>];
   }
 
-  console.log(`[theirstack] received ${rawJobs.length} job(s)`);
+  logger.info(`[theirstack] received ${rawJobs.length} job(s)`);
 
   // Map to CoreStack shape and forward to the shared ingest handler
   const mapped = rawJobs.map(mapTheirstack);

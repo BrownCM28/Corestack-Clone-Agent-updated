@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { validateInput } from "@/lib/input-sanitizer";
 import { IncomingJobSchema, mapIncomingJob } from "@/lib/ingest";
 import { matchAlertsToJob } from "@/lib/alerts";
+import { logger } from "@/lib/logger";
 
 const VALID_SECRETS = new Set(
   [
@@ -63,7 +64,7 @@ export async function handleIngest(req: Request): Promise<NextResponse> {
       });
 
       if (existingJob) {
-        console.log(`[ingest] skipped duplicate: "${raw.title}" at "${raw.company}"`);
+        logger.info(`[ingest] skipped duplicate: "${raw.title}" at "${raw.company}"`);
         result.skipped++;
         continue;
       }
@@ -72,14 +73,14 @@ export async function handleIngest(req: Request): Promise<NextResponse> {
       const newJob = await prisma.job.create({ data: jobData });
       result.inserted++;
 
-      console.log(`[ingest] inserted job ${newJob.id}: "${newJob.title}" at "${newJob.company}"`);
+      logger.info(`[ingest] inserted job ${newJob.id}: "${newJob.title}" at "${newJob.company}"`);
 
       matchAlertsToJob(newJob).catch((err) =>
-        console.error(`[ingest] alert matching failed for job ${newJob.id}:`, err)
+        logger.error(`[ingest] alert matching failed for job ${newJob.id}:`, err)
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      console.error(`[ingest] error on job at index ${i}:`, msg);
+      logger.error(`[ingest] error on job at index ${i}:`, msg);
       result.errors.push({ index: i, error: msg });
     }
   }

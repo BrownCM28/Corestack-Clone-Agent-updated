@@ -67,7 +67,7 @@ export async function POST(): Promise<NextResponse> {
     });
 
     result.fetched = jobs.length;
-    console.log(`[sync-theirstack] fetched ${jobs.length} jobs from Theirstack`);
+    console.info(`[sync-theirstack] fetched ${jobs.length} jobs from Theirstack`);
 
     for (const raw of jobs) {
       try {
@@ -131,7 +131,7 @@ export async function POST(): Promise<NextResponse> {
         const newJob = await prisma.job.create({ data: jobData });
         result.inserted++;
 
-        console.log(`[sync-theirstack] inserted ${newJob.id}: "${newJob.title}" at "${newJob.company}"`);
+        console.info(`[sync-theirstack] inserted ${newJob.id}: "${newJob.title}" at "${newJob.company}"`);
 
         // Fire alert matching non-blocking
         matchAlertsToJob(newJob).catch((err: unknown) =>

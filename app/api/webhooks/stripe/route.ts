@@ -72,7 +72,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         },
       });
 
-      console.log(`[stripe-webhook] job ${jobId} activated (tier=${tier})`);
+      console.info(`[stripe-webhook] job ${jobId} activated (tier=${tier})`);
 
       // Confirmation email — fire and forget
       if (resend) {
